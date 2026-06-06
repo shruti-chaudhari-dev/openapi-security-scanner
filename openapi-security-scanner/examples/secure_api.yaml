@@ -1,0 +1,257 @@
+openapi: 3.0.0
+info:
+  title: User Management API - SECURE VERSION
+  version: 1.0.0
+  description: |
+    Secure User Management API following OWASP API Security guidelines.
+    All endpoints are protected with OAuth 2.0.
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://auth.example.com/oauth/authorize
+          scopes:
+            read:users: Read user data
+            write:users: Modify user data
+            admin: Administrative access
+
+  schemas:
+    User:
+      type: object
+      required:
+        - id
+        - username
+        - email
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique user identifier
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: '^[a-zA-Z0-9_-]+$'
+          description: User username
+        email:
+          type: string
+          format: email
+          description: User email address
+        profile:
+          type: object
+          description: User profile information
+          properties:
+            firstName:
+              type: string
+              maxLength: 100
+            lastName:
+              type: string
+              maxLength: 100
+    
+    UserCreateRequest:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: '^[a-zA-Z0-9_-]+$'
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+          pattern: '^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{12,}$'
+          description: Must contain letters, numbers, and special characters
+
+paths:
+  /users:
+    get:
+      summary: List all users
+      description: Retrieve paginated list of users (requires authentication)
+      operationId: listUsers
+      security:
+        - oauth2: [read:users]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Number of results per page
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Offset for pagination
+      responses:
+        '200':
+          description: Successfully retrieved users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+        '401':
+          description: Unauthorized - Invalid or missing token
+        '403':
+          description: Forbidden - Insufficient permissions
+
+    post:
+      summary: Create new user
+      description: Create a new user account (admin only)
+      operationId: createUser
+      security:
+        - oauth2: [write:users, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Invalid request body
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+        '409':
+          description: User already exists
+
+  /users/{userId}:
+    get:
+      summary: Get user by ID
+      description: Retrieve user details (authorized users only)
+      operationId: getUserById
+      security:
+        - oauth2: [read:users]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Unique user identifier
+      responses:
+        '200':
+          description: User details retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Invalid user ID format
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - User cannot access other profiles
+        '404':
+          description: User not found
+
+    put:
+      summary: Update user
+      description: Update user profile (user or admin only)
+      operationId: updateUser
+      security:
+        - oauth2: [write:users]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                profile:
+                  type: object
+              additionalProperties: false  # Prevent mass assignment
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: User not found
+
+    delete:
+      summary: Delete user
+      description: Delete user account (user or admin)
+      operationId: deleteUser
+      security:
+        - oauth2: [write:users]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: User deleted successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: User not found
+
+servers:
+  - url: https://api.example.com/v1
+    description: Production (HTTPS enforced)
+  - url: https://staging-api.example.com/v1
+    description: Staging
+  - url: http://localhost:8000/v1
+    description: Local development
+
+security:
+  - oauth2: [read:users]

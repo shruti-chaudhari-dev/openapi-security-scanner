@@ -1,0 +1,112 @@
+openapi: 3.0.0
+info:
+  title: User Management API - VULNERABLE VERSION
+  version: 1.0.0
+  description: Example API with intentional security vulnerabilities for demonstration
+
+paths:
+  /users:
+    get:
+      summary: List all users
+      description: Retrieve list of all users - No authentication!
+      operationId: listUsers
+      parameters:
+        - name: limit
+          in: query
+          description: Number of results
+          schema:
+            type: string  # Should be integer with constraints
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    username:
+                      type: string
+                    email:
+                      type: string
+                    password:  # Sensitive data exposed!
+                      type: string
+                    credit_card:  # Sensitive data exposed!
+                      type: string
+    post:
+      summary: Create new user
+      description: Create a new user account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object  # No property validation!
+      responses:
+        '201':
+          description: User created
+
+  /users/{id}:
+    get:
+      summary: Get user by ID
+      description: Fetch user details by ID - No authorization check!
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string  # No pattern validation - BOLA vulnerability
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  password_hash:  # Sensitive!
+                    type: string
+                  ssn:  # Sensitive!
+                    type: string
+                  api_key:  # Sensitive!
+                    type: string
+      security: []  # Explicitly disabled security!
+    
+    delete:
+      summary: Delete user
+      description: Delete user account - No authorization!
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string  # BOLA vulnerability
+      responses:
+        '204':
+          description: User deleted
+      security: []
+
+  /admin/settings:
+    put:
+      summary: Update API settings
+      description: Update global API configuration
+      operationId: updateSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Settings updated
+      # Missing security requirement!
+
+servers:
+  - url: http://api.example.com  # No HTTPS!
+    description: Production (INSECURE)
+  - url: http://localhost:8000
+    description: Development

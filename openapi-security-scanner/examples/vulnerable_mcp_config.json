@@ -1,0 +1,42 @@
+{
+  "name": "Vulnerable MCP Server",
+  "version": "1.0.0",
+  "description": "Example of MCP server with security issues",
+  "authentication": {
+    "type": "none"
+  },
+  "resources": [
+    {
+      "name": "all_data",
+      "type": "collection",
+      "description": "Everything is accessible",
+      "access_control": {
+        "required": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "dangerous_ops",
+      "description": "Database operations",
+      "operations": ["delete_all", "drop_database", "execute_query"],
+      "requires_confirmation": false,
+      "allowed_roles": []
+    }
+  ],
+  "monitoring": {
+    "sample_all_requests": true,
+    "filter_sensitive_data": false,
+    "prometheus": {
+      "enabled": true,
+      "requires_auth": false,
+      "endpoint": "/metrics"
+    }
+  },
+  "environment": {
+    "DATABASE_PASSWORD": "hardcoded_password_123",
+    "API_KEY": "sk-12345-hardcoded",
+    "ADMIN_TOKEN": "admin-secret-here",
+    "LOG_LEVEL": "DEBUG"
+  }
+}

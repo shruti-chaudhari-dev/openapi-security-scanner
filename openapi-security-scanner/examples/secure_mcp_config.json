@@ -1,0 +1,70 @@
+{
+  "name": "Knowledge Base MCP",
+  "version": "1.0.0",
+  "description": "MCP server for accessing company knowledge base",
+  "authentication": {
+    "type": "mTLS",
+    "certificate_path": "/etc/mcp/certs/server.crt",
+    "key_path": "/etc/mcp/certs/server.key",
+    "ca_path": "/etc/mcp/certs/ca.crt"
+  },
+  "resources": [
+    {
+      "name": "documents",
+      "type": "collection",
+      "description": "Company documents database",
+      "access_control": {
+        "required": true,
+        "roles": ["reader", "writer"],
+        "ip_whitelist": ["10.0.0.0/8", "192.168.0.0/16"]
+      },
+      "rate_limit": "100 per minute"
+    },
+    {
+      "name": "analytics",
+      "type": "metrics",
+      "description": "Usage analytics and metrics",
+      "access_control": {
+        "required": true,
+        "roles": ["admin"]
+      },
+      "rate_limit": "50 per minute"
+    }
+  ],
+  "tools": [
+    {
+      "name": "search",
+      "description": "Search documents by keywords",
+      "operations": ["read_index", "search_documents"],
+      "requires_confirmation": false,
+      "allowed_roles": ["reader", "writer"]
+    },
+    {
+      "name": "index_management",
+      "description": "Manage document indices",
+      "operations": ["rebuild_index", "optimize_index"],
+      "requires_confirmation": true,
+      "allowed_roles": ["admin"],
+      "audit_logging": "detailed"
+    }
+  ],
+  "monitoring": {
+    "sample_all_requests": true,
+    "filter_sensitive_data": true,
+    "log_retention_days": 90,
+    "prometheus": {
+      "enabled": true,
+      "requires_auth": true,
+      "endpoint": "/internal/metrics",
+      "allowed_ips": ["10.0.0.0/8"]
+    }
+  },
+  "environment": {
+    "DATABASE_URL": "${AWS_SECRETSMANAGER:mcp-db-url}",
+    "DATABASE_USER": "${AWS_SECRETSMANAGER:mcp-db-user}",
+    "DATABASE_PASSWORD": "${AWS_SECRETSMANAGER:mcp-db-password}",
+    "CACHE_REDIS_URL": "${VAULT:secret/redis-url}",
+    "API_KEY": "${AWS_SECRETSMANAGER:mcp-api-key}",
+    "LOG_LEVEL": "INFO"
+  }
+}
